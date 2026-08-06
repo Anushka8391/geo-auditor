@@ -1,36 +1,178 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# GEO Auditor
 
-## Getting Started
+A backend-first GEO (Generative Engine Optimization) auditing tool that evaluates how visible a website is for AI answer engines like ChatGPT, Gemini, Claude, and Perplexity.
 
-First, run the development server:
+The application analyzes publicly available website metadata, calculates an AI visibility score, provides evidence for every finding, and recommends prioritized fixes based on impact and implementation effort.
 
-```bash
+---
+
+## Why I built this
+
+Traditional SEO focuses on Google rankings.
+
+Large Language Models select sources differently.
+
+Instead of only checking keyword rankings, this project evaluates whether a website contains signals that help AI systems understand, verify and cite the content.
+
+The goal was to create an audit report that a business owner could immediately understand and act upon.
+
+---
+
+## Current Checks
+
+### 1. Title Tag
+Checks:
+- Exists
+- Descriptive
+- Length
+
+Why?
+
+LLMs frequently use page titles to understand page intent.
+
+---
+
+### 2. Meta Description
+
+Checks:
+- Exists
+- Length
+- Content quality
+
+Why?
+
+Meta descriptions summarize pages for search engines and AI systems.
+
+---
+
+### 3. Heading Structure
+
+Checks:
+- H1 exists
+- Heading hierarchy
+- Total headings
+
+Why?
+
+Headings provide semantic structure that AI systems use when extracting information.
+
+---
+
+### 4. JSON-LD Schema
+
+Checks:
+- JSON-LD present
+- Valid schema
+- @context
+- @type
+
+Why?
+
+Structured data helps AI engines identify entities and improves confidence in generated answers.
+
+---
+
+### 5. robots.txt
+
+Checks:
+- Exists
+- Reachable
+
+Why?
+
+AI crawlers often rely on robots.txt before indexing pages.
+
+---
+
+### 6. sitemap.xml
+
+Checks:
+- Exists
+- Reachable
+
+Why?
+
+Sitemaps improve discoverability and crawling efficiency.
+
+---
+
+### 7. Open Graph Tags
+
+Checks:
+- og:title
+- og:description
+- og:image
+- og:url
+- twitter:card
+
+Why?
+
+Although originally designed for social sharing, Open Graph metadata increasingly improves AI previews and citation quality.
+
+---
+
+## Scoring
+
+Every check contributes a weighted score.
+
+Each section shows:
+
+- Score
+- Maximum score
+- Evidence
+- Business impact
+- Priority
+- Estimated effort
+- Copy-paste fix
+
+The final GEO score is calculated from the sum of all individual check scores.
+
+---
+
+## Product Decisions
+
+Instead of implementing many shallow checks, I focused on a smaller number of high-confidence signals.
+
+This follows the project requirement of prioritizing quality over quantity.
+
+Every reported issue includes actual evidence extracted from the website.
+
+---
+
+## Tech Stack
+
+- Next.js 16
+- TypeScript
+- TailwindCSS
+- Axios
+- Cheerio
+
+---
+
+## Future Improvements
+
+If given more time I would add:
+
+- llms.txt validation
+- AI citation analysis
+- Entity consistency
+- E-E-A-T analysis
+- Content chunk quality
+- Internal linking analysis
+- Page speed
+- Accessibility
+- Multi-page crawling
+- AI readiness recommendations using LLMs
+
+---
+
+## Running
+
+npm install
+
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Visit:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+http://localhost:3000
+"# geo-auditor" 
