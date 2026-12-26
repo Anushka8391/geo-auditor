@@ -1,6 +1,3 @@
-import axios from 'axios';
-import { load } from 'cheerio';
-
 import type {
   AuditCheck,
   CheckStatus,
@@ -9,16 +6,8 @@ import type {
   Recommendation,
 } from '@/types/report';
 
-export function isValidHttpUrl(value: string): boolean {
-  return /^https?:\/\//i.test(value);
-}
-
 export function normalizeText(value: string): string {
   return value.replace(/\s+/g, ' ').trim();
-}
-
-export function createDocument(html: string) {
-  return load(html);
 }
 
 export function createEvidence(
@@ -116,47 +105,6 @@ export function buildCheckResult(input: {
     estimatedEffort,
     copyPasteFix,
   };
-}
-
-export async function fetchTextResource(url: string): Promise<string> {
-  try {
-    const response = await axios.get<string>(url, {
-  responseType: "text",
-  timeout: 15000,
-  transformResponse: [(data) => data],
-  validateStatus: () => true,
-  maxRedirects: 5,
-  headers: {
-    "User-Agent":
-      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36",
-    Accept:
-      "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
-    "Accept-Language": "en-US,en;q=0.9",
-    "Cache-Control": "no-cache",
-    Pragma: "no-cache",
-  },
-});
-
-    if (response.status < 200 || response.status >= 300) {
-      throw new Error(`Request failed with HTTP ${response.status}.`);
-    }
-
-    return response.data;
-  } catch (error) {
-    if (axios.isAxiosError(error)) {
-      if (error.code === 'ECONNABORTED') {
-        throw new Error('Request timed out while fetching the resource.');
-      }
-
-      if (error.response) {
-        throw new Error(`Request failed with HTTP ${error.response.status}.`);
-      }
-
-      throw new Error(error.message || 'Unable to fetch the resource.');
-    }
-
-    throw error instanceof Error ? error : new Error('Unable to fetch the resource.');
-  }
 }
 
 export function getOrigin(url: string): string {

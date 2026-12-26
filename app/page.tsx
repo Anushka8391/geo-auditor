@@ -270,8 +270,8 @@ function AppPage() {
                   </div>
                 </div>
                 <p className="mt-4 text-sm leading-6 text-slate-300">
-                  This interface consumes the existing <span className="font-medium text-white">POST /api/audit</span>
-                  response exactly as delivered and only renders after a successful analysis.
+                  All checks run on the server behind <span className="font-medium text-white">POST /api/audit</span>,
+                  which only fetches public websites.
                 </p>
               </div>
             </div>
@@ -494,7 +494,7 @@ function RecommendationCard({ recommendation }: { recommendation: AuditRecommend
 
       <div className="mt-4 space-y-4 text-sm leading-6 text-slate-300">
         <div>
-          <p className="text-xs uppercase tracking-[0.2em] text-slate-500">Recommendation</p>
+          <p className="text-xs uppercase tracking-[0.2em] text-slate-500">Business Impact</p>
           <p className="mt-2 text-slate-200">{recommendation.businessImpact}</p>
         </div>
 

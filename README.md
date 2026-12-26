@@ -1,178 +1,62 @@
 # GEO Auditor
 
-A backend-first GEO (Generative Engine Optimization) auditing tool that evaluates how visible a website is for AI answer engines like ChatGPT, Gemini, Claude, and Perplexity.
+Enter a URL and get a score for how ready that page is to be read and cited by AI answer engines
+(ChatGPT, Gemini, Claude, Perplexity). GEO means Generative Engine Optimization.
 
-The application analyzes publicly available website metadata, calculates an AI visibility score, provides evidence for every finding, and recommends prioritized fixes based on impact and implementation effort.
+The score is a **heuristic** built from on-page signals. It does not query any AI engine and does not
+predict whether a page will actually be cited.
 
----
+## Checks
 
-## Why I built this
+| Check | Points | What is looked at |
+|---|---|---|
+| Title tag | 15 | Present, length, not generic |
+| Meta description | 15 | Present, length |
+| Heading structure | 15 | Single H1, no skipped levels |
+| JSON-LD | 15 | Parses, has `@context` and `@type` |
+| robots.txt | 10 | Policy and sitemap line; which AI user agents may read this page |
+| sitemap.xml | 10 | `/sitemap.xml` is a sitemap with `<loc>` entries |
+| Open Graph | 20 | `og:title`, `og:description`, `og:image`, `og:url`, `twitter:card` |
 
-Traditional SEO focuses on Google rankings.
+Each result carries the evidence found, a priority and a suggested fix.
 
-Large Language Models select sources differently.
+## Security
 
-Instead of only checking keyword rankings, this project evaluates whether a website contains signals that help AI systems understand, verify and cite the content.
+The server fetches URLs typed by users, so it is exposed to server-side request forgery (SSRF).
+`lib/safeFetch.ts` handles this:
 
-The goal was to create an audit report that a business owner could immediately understand and act upon.
+- only `http`/`https` on ports 80 and 443, with no credentials in the URL;
+- private, loopback, link-local and reserved addresses are refused (IPv4 and IPv6);
+- the check runs inside the DNS lookup used by the connection, so DNS rebinding cannot slip past it;
+- every redirect hop is checked again (at most 5);
+- one 10 second deadline and a 5 MB limit after decompression for each fetch.
 
----
-
-## Current Checks
-
-### 1. Title Tag
-Checks:
-- Exists
-- Descriptive
-- Length
-
-Why?
-
-LLMs frequently use page titles to understand page intent.
-
----
-
-### 2. Meta Description
-
-Checks:
-- Exists
-- Length
-- Content quality
-
-Why?
-
-Meta descriptions summarize pages for search engines and AI systems.
-
----
-
-### 3. Heading Structure
-
-Checks:
-- H1 exists
-- Heading hierarchy
-- Total headings
-
-Why?
-
-Headings provide semantic structure that AI systems use when extracting information.
-
----
-
-### 4. JSON-LD Schema
-
-Checks:
-- JSON-LD present
-- Valid schema
-- @context
-- @type
-
-Why?
-
-Structured data helps AI engines identify entities and improves confidence in generated answers.
-
----
-
-### 5. robots.txt
-
-Checks:
-- Exists
-- Reachable
-
-Why?
-
-AI crawlers often rely on robots.txt before indexing pages.
-
----
-
-### 6. sitemap.xml
-
-Checks:
-- Exists
-- Reachable
-
-Why?
-
-Sitemaps improve discoverability and crawling efficiency.
-
----
-
-### 7. Open Graph Tags
-
-Checks:
-- og:title
-- og:description
-- og:image
-- og:url
-- twitter:card
-
-Why?
-
-Although originally designed for social sharing, Open Graph metadata increasingly improves AI previews and citation quality.
-
----
-
-## Scoring
-
-Every check contributes a weighted score.
-
-Each section shows:
-
-- Score
-- Maximum score
-- Evidence
-- Business impact
-- Priority
-- Estimated effort
-- Copy-paste fix
-
-The final GEO score is calculated from the sum of all individual check scores.
-
----
-
-## Product Decisions
-
-Instead of implementing many shallow checks, I focused on a smaller number of high-confidence signals.
-
-This follows the project requirement of prioritizing quality over quantity.
-
-Every reported issue includes actual evidence extracted from the website.
-
----
-
-## Tech Stack
-
-- Next.js 16
-- TypeScript
-- TailwindCSS
-- Axios
-- Cheerio
-
----
-
-## Future Improvements
-
-If given more time I would add:
-
-- llms.txt validation
-- AI citation analysis
-- Entity consistency
-- E-E-A-T analysis
-- Content chunk quality
-- Internal linking analysis
-- Page speed
-- Accessibility
-- Multi-page crawling
-- AI readiness recommendations using LLMs
-
----
+The API allows 10 audits per minute per client and 60 in total. This is **in memory, per server
+process**, and client IPs come from proxy headers. For a multi-instance deployment use a shared store.
 
 ## Running
 
-npm install
+Needs Node.js 22 or newer. No API keys or environment variables.
 
-npm run dev
+```bash
+npm ci
+npm run dev        # http://localhost:3000
+npm test
+npm run lint
+npm run typecheck
+npm run build
+```
 
-Visit:
+## Limitations
 
-http://localhost:3000
-"# geo-auditor" 
+- One page per audit, from raw HTML. JavaScript is not executed, so client-rendered content is missed.
+- Text is decoded as UTF-8.
+- JSON-LD using a top-level `@graph` or an array is scored lower than it deserves.
+- Only `/sitemap.xml` is checked, not the sitemap address listed in robots.txt.
+- Scoring weights are a judgement call and have not been validated against real AI answers.
+
+## Stack
+
+Next.js (App Router), TypeScript, Tailwind CSS, htmlparser2, Vitest.
+
+The screenshots in `reports/` were taken before the robots.txt scoring changed.

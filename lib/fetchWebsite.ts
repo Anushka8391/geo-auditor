@@ -1,9 +1,5 @@
-import { fetchTextResource, isValidHttpUrl } from '@/lib/auditHelpers';
+import { safeFetch, type SafeFetchResult } from '@/lib/safeFetch';
 
-export async function fetchWebsite(url: string): Promise<string> {
-  if (!isValidHttpUrl(url)) {
-    throw new Error('The "url" field must start with http:// or https://.');
-  }
-
-  return fetchTextResource(url);
+export async function fetchWebsite(url: string): Promise<SafeFetchResult> {
+  return safeFetch(url);
 }

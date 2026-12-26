@@ -2,21 +2,21 @@ import type { AuditCheckContext } from '@/types/report';
 
 import {
   buildCheckResult,
-  createDocument,
   createEvidence,
   createRecommendation,
   normalizeText,
 } from '@/lib/auditHelpers';
+import { parseHtml } from '@/lib/html';
 
 const MAX_SCORE = 15;
 
 export async function headingCheck({ url, html }: AuditCheckContext) {
-  const $ = createDocument(html);
-  const headings = $('h1, h2, h3, h4, h5, h6')
-    .toArray()
+  const page = parseHtml(html);
+  const headings = page
+    .elements('h1', 'h2', 'h3', 'h4', 'h5', 'h6')
     .map((element) => ({
-      tagName: element.tagName.toLowerCase(),
-      text: normalizeText($(element).text()),
+      tagName: element.name,
+      text: normalizeText(page.text(element)),
     }))
     .filter((heading) => Boolean(heading.text));
 

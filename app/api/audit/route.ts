@@ -9,6 +9,8 @@ import { sitemapCheck } from '@/checks/sitemapCheck';
 import { titleCheck } from '@/checks/titleCheck';
 import { calculateScore } from '@/lib/scoreCalculator';
 import { fetchWebsite } from '@/lib/fetchWebsite';
+import { clientKey, createRateLimiter } from '@/lib/rateLimit';
+import { SafeFetchError } from '@/lib/safeFetch';
 import type {
 	AuditCheck,
 	AuditFinding,
@@ -17,6 +19,12 @@ import type {
 	AuditSummary,
 	Priority,
 } from '@/types/report';
+
+// One audit makes up to three outbound requests, so keep the limits low.
+const perClient = createRateLimiter(10, 60_000);
+// Backstop in case a caller fakes the client IP headers.
+const overall = createRateLimiter(60, 60_000);
+const MAX_URL_LENGTH = 2048;
 
 type AuditRequestBody = {
 	url?: unknown;
@@ -169,6 +177,15 @@ async function runChecks(url: string, html: string): Promise<AuditCheck[]> {
 }
 
 export async function POST(request: Request) {
+	let limit = perClient(clientKey(request.headers));
+	if (limit.allowed) limit = overall('all');
+	if (!limit.allowed) {
+		return NextResponse.json(
+			{ success: false, error: 'Too many audits. Please wait a minute and try again.' },
+			{ status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds) } }
+		);
+	}
+
 	let body: AuditRequestBody;
 
 	try {
@@ -180,13 +197,17 @@ export async function POST(request: Request) {
 		);
 	}
 
-	const url = typeof body.url === 'string' ? body.url.trim() : '';
+	const url = typeof body?.url === 'string' ? body.url.trim() : '';
 
 	if (!url) {
 		return NextResponse.json(
 			{ success: false, error: 'The "url" field is required.' },
 			{ status: 400 }
 		);
+	}
+
+	if (url.length > MAX_URL_LENGTH) {
+		return NextResponse.json({ success: false, error: 'The URL is too long.' }, { status: 400 });
 	}
 
 	if (!/^https?:\/\//i.test(url)) {
@@ -200,8 +221,9 @@ export async function POST(request: Request) {
 	}
 
 	try {
-		const html = await fetchWebsite(url);
-		const checks = await runChecks(url, html);
+		const { body: html, finalUrl } = await fetchWebsite(url);
+		// Check the site we actually landed on (for example after a redirect to "www").
+		const checks = await runChecks(finalUrl, html);
 		const score = calculateScore(checks);
 		const findings = buildFindings(checks);
 		const recommendations = buildRecommendations(checks);
@@ -225,7 +247,9 @@ export async function POST(request: Request) {
 
 		return NextResponse.json({ success: true, report });
 	} catch (error) {
-		const message = error instanceof Error ? error.message : 'Failed to fetch the URL.';
+		if (!(error instanceof SafeFetchError)) console.error('Audit failed:', error);
+		// Only our own messages reach the client.
+		const message = error instanceof SafeFetchError ? error.message : 'The audit could not be completed.';
 
 		return NextResponse.json(
 			{ success: false, error: message },

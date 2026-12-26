@@ -2,22 +2,22 @@ import type { AuditCheckContext } from '@/types/report';
 
 import {
   buildCheckResult,
-  createDocument,
   createEvidence,
   createRecommendation,
   normalizeText,
 } from '@/lib/auditHelpers';
+import { parseHtml } from '@/lib/html';
 
 const MAX_SCORE = 20;
 
 export async function openGraphCheck({ url, html }: AuditCheckContext) {
-  const $ = createDocument(html);
+  const page = parseHtml(html);
 
-  const title = normalizeText($('meta[property="og:title"]').attr('content') ?? '');
-  const description = normalizeText($('meta[property="og:description"]').attr('content') ?? '');
-  const image = normalizeText($('meta[property="og:image"]').attr('content') ?? '');
-  const canonicalUrl = normalizeText($('meta[property="og:url"]').attr('content') ?? '');
-  const card = normalizeText($('meta[name="twitter:card"]').attr('content') ?? '');
+  const title = normalizeText(page.meta('property', 'og:title'));
+  const description = normalizeText(page.meta('property', 'og:description'));
+  const image = normalizeText(page.meta('property', 'og:image'));
+  const canonicalUrl = normalizeText(page.meta('property', 'og:url'));
+  const card = normalizeText(page.meta('name', 'twitter:card'));
 
   let score = 0;
   const evidence = [createEvidence('Page URL', url)];

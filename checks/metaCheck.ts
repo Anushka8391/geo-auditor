@@ -2,17 +2,17 @@ import type { AuditCheckContext } from '@/types/report';
 
 import {
   buildCheckResult,
-  createDocument,
   createEvidence,
   createRecommendation,
   normalizeText,
 } from '@/lib/auditHelpers';
+import { parseHtml } from '@/lib/html';
 
 const MAX_SCORE = 15;
 
 export async function metaCheck({ url, html }: AuditCheckContext) {
-  const $ = createDocument(html);
-  const description = normalizeText($('meta[name="description"]').attr('content') ?? '');
+  const page = parseHtml(html);
+  const description = normalizeText(page.meta('name', 'description'));
   let score = 0;
   const evidence = [createEvidence('Page URL', url)];
 

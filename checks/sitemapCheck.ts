@@ -1,15 +1,14 @@
-import { load } from 'cheerio';
-
 import type { AuditCheckContext } from '@/types/report';
 
 import {
   buildCheckResult,
   createEvidence,
   createRecommendation,
-  fetchTextResource,
   getOrigin,
   resolvePathFromBase,
 } from '@/lib/auditHelpers';
+import { parseHtml } from '@/lib/html';
+import { safeFetch } from '@/lib/safeFetch';
 
 const MAX_SCORE = 10;
 
@@ -17,11 +16,14 @@ export async function sitemapCheck({ url }: AuditCheckContext) {
   const sitemapUrl = resolvePathFromBase(getOrigin(url), '/sitemap.xml');
 
   try {
-    const sitemapXml = await fetchTextResource(sitemapUrl);
-    const $ = load(sitemapXml, { xmlMode: true });
-    const sitemapEntries = $('urlset > url, sitemapindex > sitemap');
-    const locCount = $('loc').length;
-    const isValidSitemapDocument = $('urlset').length > 0 || $('sitemapindex').length > 0;
+    const { body } = await safeFetch(sitemapUrl);
+    const sitemap = parseHtml(body, { xml: true });
+    const roots = sitemap.elements('urlset', 'sitemapindex');
+    const sitemapEntries = sitemap
+      .elements('url', 'sitemap')
+      .filter((entry) => entry.parent && roots.includes(entry.parent as (typeof roots)[number]));
+    const locCount = sitemap.elements('loc').length;
+    const isValidSitemapDocument = roots.length > 0;
 
     let score = 0;
 

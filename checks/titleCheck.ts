@@ -2,17 +2,17 @@ import type { AuditCheckContext } from '@/types/report';
 
 import {
   buildCheckResult,
-  createDocument,
   createEvidence,
   createRecommendation,
   normalizeText,
 } from '@/lib/auditHelpers';
+import { parseHtml } from '@/lib/html';
 
 const MAX_SCORE = 15;
 
 export async function titleCheck({ url, html }: AuditCheckContext) {
-  const $ = createDocument(html);
-  const title = normalizeText($('title').first().text());
+  const page = parseHtml(html);
+  const title = normalizeText(page.text(page.elements('title')[0] ?? []));
   let score = 0;
 
   const evidence = [createEvidence('Page URL', url)];

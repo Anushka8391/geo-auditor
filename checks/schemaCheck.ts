@@ -2,23 +2,25 @@ import type { AuditCheckContext } from '@/types/report';
 
 import {
   buildCheckResult,
-  createDocument,
   createEvidence,
   createRecommendation,
   normalizeText,
 } from '@/lib/auditHelpers';
+import { parseHtml } from '@/lib/html';
 
 const MAX_SCORE = 15;
 
 export async function schemaCheck({ url, html }: AuditCheckContext) {
-  const $ = createDocument(html);
-  const scripts = $('script[type="application/ld+json"]');
+  const page = parseHtml(html);
+  const scripts = page
+    .elements('script')
+    .filter((element) => element.attribs.type === 'application/ld+json');
   let score = 0;
 
   const evidence = [createEvidence('Page URL', url), createEvidence('Schema scripts found', `${scripts.length}`)];
 
-  scripts.each((_, element) => {
-    const raw = normalizeText($(element).text());
+  scripts.forEach((element) => {
+    const raw = normalizeText(page.text(element));
 
     if (!raw) {
       return;

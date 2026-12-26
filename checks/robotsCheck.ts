@@ -4,75 +4,92 @@ import {
   buildCheckResult,
   createEvidence,
   createRecommendation,
-  fetchTextResource,
   getOrigin,
   resolvePathFromBase,
 } from '@/lib/auditHelpers';
+import { AI_AGENTS, isAllowed, parseRobots } from '@/lib/robots';
+import { safeFetch, SafeFetchError } from '@/lib/safeFetch';
 
 const MAX_SCORE = 10;
 
+const NAME = 'robots.txt';
+const DESCRIPTION = 'Checks whether robots.txt lets AI crawlers read this page.';
+const EXAMPLE =
+  'User-agent: *\nAllow: /\n\nUser-agent: OAI-SearchBot\nAllow: /\n\nSitemap: https://example.com/sitemap.xml\n';
+
 export async function robotsCheck({ url }: AuditCheckContext) {
   const robotsUrl = resolvePathFromBase(getOrigin(url), '/robots.txt');
+  const businessImpact =
+    'AI crawlers that follow robots.txt will not read a page it disallows, so a blocked page is unlikely to be quoted or cited by those products.';
 
+  let robotsTxt: string;
   try {
-    const robotsTxt = await fetchTextResource(robotsUrl);
-    const hasUserAgent = /user-agent\s*:/i.test(robotsTxt);
-    const hasSitemap = /sitemap\s*:/i.test(robotsTxt);
-
-    let score = 0;
-
-    if (hasUserAgent) {
-      score += 5;
-    }
-
-    if (hasSitemap) {
-      score += 5;
-    }
-
-    const evidence = [
-      createEvidence('robots.txt URL', robotsUrl),
-      createEvidence('User-agent directive', hasUserAgent ? 'Found' : 'Missing'),
-      createEvidence('Sitemap directive', hasSitemap ? 'Found' : 'Missing'),
-    ];
-
-    return buildCheckResult({
-      name: 'robots.txt',
-      description: 'Checks whether the site exposes a usable robots.txt file.',
-      score,
-      maxScore: MAX_SCORE,
-      evidence,
-      businessImpact:
-        'AI search crawlers use robots.txt to decide whether they can access your content, so a clear file improves the odds that ChatGPT, Gemini, Claude, and Perplexity can retrieve the page and use it in answers.',
-      recommendation: createRecommendation(
-        'Improve robots.txt',
-        hasUserAgent && hasSitemap
-          ? 'Keep the crawl rules current and keep the sitemap reference visible so AI crawlers can find your most important content quickly.'
-          : 'Publish a clear crawl policy that allows important content and points AI systems to your sitemap.',
-        'medium',
-        'Low',
-        'User-agent: *\nAllow: /\nSitemap: https://example.com/sitemap.xml\n'
-          + '# Keep this file accessible at the site root so AI crawlers can reach it.'
-      ),
-    });
+    robotsTxt = (await safeFetch(robotsUrl)).body;
   } catch (error) {
     const message = error instanceof Error ? error.message : 'robots.txt could not be fetched.';
+    const status = error instanceof SafeFetchError ? error.status : undefined;
+    // RFC 9309: a 4xx answer means there are no rules, so crawlers may fetch anything.
+    const missing = status !== undefined && status >= 400 && status < 500 && status !== 429;
 
     return buildCheckResult({
-      name: 'robots.txt',
-      description: 'Checks whether the site exposes a usable robots.txt file.',
-      score: 0,
+      name: NAME,
+      description: DESCRIPTION,
+      score: missing ? 5 : 0,
       maxScore: MAX_SCORE,
-      evidence: [createEvidence('robots.txt URL', robotsUrl), createEvidence('Fetch result', message)],
-      businessImpact:
-        'If AI crawlers cannot read your robots.txt file, they may skip important pages or miss the sitemap, which weakens the chance of your content being included in AI-generated answers.',
+      evidence: [
+        createEvidence('robots.txt URL', robotsUrl),
+        createEvidence('Fetch result', message),
+        createEvidence('AI crawler access', missing ? 'No rules published, so nothing is blocked' : 'Unknown'),
+      ],
+      businessImpact,
       recommendation: createRecommendation(
-        'Create a robots.txt file',
-        'Publish a robots.txt file that clearly allows important pages and points AI systems to the sitemap so discovery happens consistently.',
-        'high',
+        'Publish a robots.txt file',
+        'Publish a robots.txt file that states your crawl policy and points to the sitemap.',
+        'medium',
         'Low',
-        'User-agent: *\nAllow: /\nSitemap: https://example.com/sitemap.xml\n'
-          + '# Keep this file at the root of your domain for reliable AI discovery.'
+        EXAMPLE
       ),
     });
   }
+
+  const groups = parseRobots(robotsTxt);
+  const { pathname, search } = new URL(url);
+  const path = `${pathname}${search}`.slice(0, 2048);
+  const blocked = AI_AGENTS.filter((agent) => !isAllowed(groups, agent, path));
+  const hasUserAgent = groups.length > 0;
+  const hasSitemap = /^\s*sitemap\s*:/im.test(robotsTxt);
+
+  // 3 points for a usable policy, 2 for a sitemap line, 5 shared across the AI agents.
+  const score =
+    (hasUserAgent ? 3 : 0) +
+    (hasSitemap ? 2 : 0) +
+    Math.floor((5 * (AI_AGENTS.length - blocked.length)) / AI_AGENTS.length);
+
+  return buildCheckResult({
+    name: NAME,
+    description: DESCRIPTION,
+    score,
+    maxScore: MAX_SCORE,
+    evidence: [
+      createEvidence('robots.txt URL', robotsUrl),
+      createEvidence('User-agent directive', hasUserAgent ? 'Found' : 'Missing'),
+      createEvidence('Sitemap directive', hasSitemap ? 'Found' : 'Missing'),
+      createEvidence(
+        'AI crawlers blocked for this page',
+        blocked.length > 0 ? blocked.join(', ') : 'None',
+        `Checked: ${AI_AGENTS.join(', ')}.`
+      ),
+    ],
+    businessImpact,
+    priority: blocked.length > 0 ? 'high' : undefined,
+    recommendation: createRecommendation(
+      'Review robots.txt for AI crawlers',
+      blocked.length > 0
+        ? 'Some AI user agents are disallowed for this page. If you want to appear in their answers, allow them. Blocking training crawlers can also be a deliberate choice.'
+        : 'Keep the crawl rules current and keep the sitemap reference in place.',
+      blocked.length > 0 ? 'high' : 'low',
+      'Low',
+      EXAMPLE
+    ),
+  });
 }
